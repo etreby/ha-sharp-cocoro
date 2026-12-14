@@ -175,8 +175,12 @@ class SharpCocoroData:
             # Small delay to ensure cloud has updated values
             await asyncio.sleep(0.5)
 
-        # Now query the fresh device data
-        api_devices = await self.cocoro.query_devices()
+        # Now query the fresh device data. Only the boxes of the devices loaded at
+        # setup are read: the plain ``query_devices`` walks every box on the
+        # account and raises on the first unreadable one (HTTP 400), which made
+        # every refresh fail and froze all states at their setup values.
+        boxes = [device.box for device in self.devices if getattr(device, "box", None)]
+        api_devices = await _query_devices_tolerant(self.cocoro, boxes=boxes)
         api_device_map = {d.device_id: d for d in api_devices}
 
         for i, device in enumerate(self.devices):
@@ -222,7 +226,7 @@ def _ignored_device_ids(hass: HomeAssistant, entry: ConfigEntry) -> set[str]:
     return {str(device_id) for device_id in loaded}
 
 
-async def _query_devices_tolerant(cocoro):
+async def _query_devices_tolerant(cocoro, boxes=None):
     """Query devices, skipping boxes this credential cannot read.
 
     ``Cocoro.query_devices`` walks every box ``boxInfo`` returns and raises on
@@ -232,7 +236,8 @@ async def _query_devices_tolerant(cocoro):
     fail to set up. Query one box at a time, reusing the library's own device
     construction, and skip the boxes that error so the readable ones load.
     """
-    boxes = await cocoro.query_boxes()
+    if boxes is None:
+        boxes = await cocoro.query_boxes()
     original_query_boxes = cocoro.query_boxes
     devices = []
     try:

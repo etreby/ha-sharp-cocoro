@@ -261,6 +261,12 @@ class SharpCocoroAircon(ClimateEntity):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set new target hvac mode."""
         _LOGGER.info("Setting HVAC mode to %s", hvac_mode)
+        if hvac_mode == HVACMode.OFF:
+            # Power off only. Queuing power-on + a temperature (FA) update together
+            # with power-off made the Sharp cloud reject the whole control
+            # ("error"), so the AC stayed on while HA showed off.
+            await self.async_turn_off()
+            return
         self._device.queue_power_on()
         self._device.queue_temperature_update(self._device.get_temperature())
 

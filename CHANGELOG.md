@@ -6,6 +6,23 @@ clear what this fork is based on and what it adds.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Upstream is [dvcrn/ha-sharp-cocoro](https://github.com/dvcrn/ha-sharp-cocoro).
 
+## 1.5.1 — fork build
+
+### Fixed
+
+- **Device state no longer freezes when the account holds an unreadable box.**
+  Setup already skipped boxes the credential cannot read (HTTP 400 on
+  `deviceProperty`), but the periodic refresh still called the library's plain
+  `query_devices()`, which walks every box and raises on the first unreadable
+  one. Every refresh failed, so all entities kept their setup-time values while
+  commands still went through. The refresh now reads only the boxes of the
+  devices loaded at setup, through the same tolerant per-box query.
+- **Setting HVAC mode to off now turns the unit off.** `set_hvac_mode(off)`
+  queued power-on and a temperature (`FA`) update before power-off, and the
+  cloud rejected the combined control with status `error`; the entity showed
+  off optimistically while the unit kept running. Off now sends power-off only,
+  exactly like `climate.turn_off`, which was already reliable.
+
 ## 1.4.0 — fork build, based on upstream 1.3.3
 
 Everything in this section is in this fork only. The version is bumped from
